@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --kalimo-paper: #f3eee6;
+  --kalimo-ink: #1f2a24;
+  --kalimo-muted: #5b645c;
+  --kalimo-forest: #2f4a3c;
+  --kalimo-line: #d7d0c5;
+  --background: var(--kalimo-paper);
+  --foreground: var(--kalimo-ink);
+  /* Bordeaux / limestone atmosphere — residential streetscape */
+  --hero-image: url("https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=2400&q=80");
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-kalimo-sans), "Segoe UI", sans-serif;
+  --font-display: var(--font-kalimo-display), Georgia, serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-zoom {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.animate-fade-up,
+.animate-fade-up-delay,
+.animate-fade-up-delay-2,
+.animate-fade-up-delay-3 {
+  animation: fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-up-delay {
+  animation-delay: 0.12s;
+}
+
+.animate-fade-up-delay-2 {
+  animation-delay: 0.24s;
+}
+
+.animate-fade-up-delay-3 {
+  animation-delay: 0.36s;
+}
+
+.hero-media {
+  animation: hero-zoom 12s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-up-delay,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3,
+  .hero-media {
+    animation: none;
+  }
 }
