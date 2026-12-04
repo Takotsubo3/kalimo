@@ -51,6 +51,18 @@ function getConfig() {
     throw new Error("Missing AIRTABLE_API_TOKEN (server-side only).");
   }
 
+  // Catch swapped .env values early (token in BASE_ID → Airtable NOT_FOUND).
+  if (!token.startsWith("pat") && !token.startsWith("key")) {
+    throw new Error(
+      "AIRTABLE_API_TOKEN looks invalid (expected a value starting with pat…).",
+    );
+  }
+  if (!baseId.startsWith("app")) {
+    throw new Error(
+      "AIRTABLE_BASE_ID looks invalid (expected app…, not a pat… token or table name).",
+    );
+  }
+
   return { token, baseId, lotsTable, leadsTable };
 }
 
