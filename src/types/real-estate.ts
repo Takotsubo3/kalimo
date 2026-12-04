@@ -1,25 +1,28 @@
-/** Statuts possibles d'un lot dans Airtable. */
+/** Statuts possibles d'un lot (Airtable `status`). */
 export type LotStatus = "disponible" | "optionné" | "vendu";
 
-/** Typologies filtrables côté catalogue. */
+/** Typologies filtrables (Airtable `type`). */
 export type LotType = "T2" | "T3" | "T4";
 
-/** Lot normalisé pour l'UI (champs Airtable → camelCase). */
+/** Lot normalisé pour l'UI. */
 export type Lot = {
   id: string;
   reference: string;
   type: LotType;
   surface: number;
+  floor?: number;
   prix: number;
   statut: LotStatus;
 };
 
 /** Payload validé avant écriture dans la table Leads. */
 export type InquiryInput = {
-  nomComplet: string;
+  firstName: string;
+  lastName: string;
   email: string;
-  telephone: string;
+  phone: string;
   message?: string;
-  /** Record id Airtable du lot sélectionné (lien optionnel). */
+  /** Record id Airtable du lot sélectionné → `interested_lot`. */
   lotId?: string;
+  consent: true;
 };

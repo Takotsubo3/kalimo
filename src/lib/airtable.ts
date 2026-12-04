@@ -2,6 +2,11 @@ import type { InquiryInput, Lot, LotStatus, LotType } from "@/types/real-estate"
 
 const AIRTABLE_API = "https://api.airtable.com/v0";
 
+/** Defaults from the KALIMO Airtable base (stable table ids). */
+const DEFAULT_BASE_ID = "appAZ5FvZHIe9cvJd";
+const DEFAULT_LOTS_TABLE = "tblC6w7KmJT2lA6MV";
+const DEFAULT_LEADS_TABLE = "tblky8Rluvcp7mhQ1";
+
 type AirtableRecord<TFields> = {
   id: string;
   fields: TFields;
@@ -12,63 +17,123 @@ type AirtableListResponse<TFields> = {
   offset?: string;
 };
 
-/** Champs bruts de la table Lots (noms Airtable). */
+/** Champs bruts de la table Lots. */
 type LotFields = {
-  Reference?: string;
-  Type?: string;
-  Surface_m2?: number;
-  Prix?: number;
-  Statut?: string;
+  reference?: string;
+  type?: string;
+  area?: number;
+  floor?: number;
+  price?: number;
+  status?: string;
 };
 
-function getConfig() {
-  const token = process.env.AIRTABLE_API_TOKEN;
-  const baseId = process.env.AIRTABLE_BASE_ID;
-  const lotsTable = process.env.AIRTABLE_LOTS_TABLE ?? "Lots";
-  const leadsTable = process.env.AIRTABLE_LEADS_TABLE ?? "Leads";
+/** Trim + strip wrapping quotes (common Windows/.env copy-paste issues). */
+function readEnv(name: string): string | undefined {
+  const raw = process.env[name];
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
 
-  if (!token || !baseId) {
+function getConfig() {
+  const token = readEnv("AIRTABLE_API_TOKEN");
+  const baseId = readEnv("AIRTABLE_BASE_ID") ?? DEFAULT_BASE_ID;
+  const lotsTable = readEnv("AIRTABLE_LOTS_TABLE") ?? DEFAULT_LOTS_TABLE;
+  const leadsTable = readEnv("AIRTABLE_LEADS_TABLE") ?? DEFAULT_LEADS_TABLE;
+
+  if (!token) {
+    throw new Error("Missing AIRTABLE_API_TOKEN (server-side only).");
+  }
+
+  // Catch swapped .env values early (token in BASE_ID → Airtable NOT_FOUND).
+  if (!token.startsWith("pat") && !token.startsWith("key")) {
     throw new Error(
-      "Missing AIRTABLE_API_TOKEN or AIRTABLE_BASE_ID (server-side only).",
+      "AIRTABLE_API_TOKEN looks invalid (expected a value starting with pat…).",
+    );
+  }
+  if (!baseId.startsWith("app")) {
+    throw new Error(
+      "AIRTABLE_BASE_ID looks invalid (expected app…, not a pat… token or table name).",
     );
   }
 
   return { token, baseId, lotsTable, leadsTable };
 }
 
-function isLotType(value: string): value is LotType {
-  return value === "T2" || value === "T3" || value === "T4";
+function normalizeLotType(value: string): LotType | null {
+  const normalized = value.trim().toUpperCase();
+  if (normalized === "T2" || normalized === "T3" || normalized === "T4") {
+    return normalized;
+  }
+  return null;
 }
 
-function isLotStatus(value: string): value is LotStatus {
-  return (
-    value === "disponible" || value === "optionné" || value === "vendu"
-  );
+function normalizeLotStatus(value: string): LotStatus | null {
+  const normalized = value.trim().toLowerCase().normalize("NFC");
+  if (normalized === "disponible") return "disponible";
+  if (normalized === "optionné" || normalized === "optionne") return "optionné";
+  if (normalized === "vendu") return "vendu";
+  return null;
+}
+
+async function readAirtableError(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as {
+      error?: { type?: string; message?: string } | string;
+    };
+    if (typeof payload.error === "string") {
+      return payload.error;
+    }
+    if (payload.error?.type || payload.error?.message) {
+      return [payload.error.type, payload.error.message]
+        .filter(Boolean)
+        .join(": ");
+    }
+  } catch {
+    // ignore JSON parse errors
+  }
+  return `HTTP ${response.status}`;
 }
 
 function mapLot(record: AirtableRecord<LotFields>): Lot | null {
-  const { Reference, Type, Surface_m2, Prix, Statut } = record.fields;
+  const { reference, type, area, floor, price, status } = record.fields;
 
   if (
-    !Reference ||
-    !Type ||
-    !isLotType(Type) ||
-    typeof Surface_m2 !== "number" ||
-    typeof Prix !== "number" ||
-    !Statut ||
-    !isLotStatus(Statut)
+    !reference ||
+    !type ||
+    typeof area !== "number" ||
+    typeof price !== "number" ||
+    !status
   ) {
     return null;
   }
 
-  return {
+  const lotType = normalizeLotType(type);
+  const statut = normalizeLotStatus(status);
+  if (!lotType || !statut) {
+    return null;
+  }
+
+  const lot: Lot = {
     id: record.id,
-    reference: Reference,
-    type: Type,
-    surface: Surface_m2,
-    prix: Prix,
-    statut: Statut,
+    reference,
+    type: lotType,
+    surface: area,
+    prix: price,
+    statut,
   };
+
+  if (typeof floor === "number") {
+    lot.floor = floor;
+  }
+
+  return lot;
 }
 
 /** Liste tous les lots (pas de cache : stock évolutif). */
@@ -91,7 +156,10 @@ export async function fetchLotsFromAirtable(): Promise<Lot[]> {
     });
 
     if (!response.ok) {
-      throw new Error(`Airtable Lots error: ${response.status}`);
+      const detail = await readAirtableError(response);
+      throw new Error(
+        `Airtable Lots error: ${detail} (base=${baseId}, table=${lotsTable})`,
+      );
     }
 
     const data = (await response.json()) as AirtableListResponse<LotFields>;
@@ -109,26 +177,28 @@ export async function fetchLotsFromAirtable(): Promise<Lot[]> {
   return lots;
 }
 
-/** Crée une demande dans Leads avec statut "À contacter". */
+/** Crée une demande dans Leads avec `lead_status: nouveau`. */
 export async function createInquiryInAirtable(
   inquiry: InquiryInput,
 ): Promise<{ id: string }> {
   const { token, baseId, leadsTable } = getConfig();
 
-  const fields: Record<string, string | string[]> = {
-    Nom_Complet: inquiry.nomComplet,
-    Email: inquiry.email,
-    Telephone: inquiry.telephone,
-    Statut_Traitement: "À contacter",
+  const fields: Record<string, string | boolean | string[]> = {
+    first_name: inquiry.firstName,
+    last_name: inquiry.lastName,
+    email: inquiry.email,
+    phone: inquiry.phone,
+    consent: inquiry.consent,
+    lead_status: "nouveau",
+    source: "site-web",
   };
 
   if (inquiry.message) {
-    fields.Message = inquiry.message;
+    fields.message = inquiry.message;
   }
 
   if (inquiry.lotId) {
-    // Champ lien Airtable vers Lots (ajuste le nom si différent en base).
-    fields.Lot = [inquiry.lotId];
+    fields.interested_lot = [inquiry.lotId];
   }
 
   const response = await fetch(
@@ -145,7 +215,10 @@ export async function createInquiryInAirtable(
   );
 
   if (!response.ok) {
-    throw new Error(`Airtable Leads error: ${response.status}`);
+    const detail = await readAirtableError(response);
+    throw new Error(
+      `Airtable Leads error: ${detail} (base=${baseId}, table=${leadsTable})`,
+    );
   }
 
   const created = (await response.json()) as { id: string };

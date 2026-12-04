@@ -3,9 +3,10 @@ import { createInquiryInAirtable } from "@/lib/airtable";
 import type { InquiryInput } from "@/types/real-estate";
 
 type InquiryBody = {
-  nomComplet?: unknown;
+  firstName?: unknown;
+  lastName?: unknown;
   email?: unknown;
-  telephone?: unknown;
+  phone?: unknown;
   message?: unknown;
   lotId?: unknown;
   rgpdConsent?: unknown;
@@ -16,13 +17,12 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function isValidEmail(value: string): boolean {
-  // Validation simple, suffisante pour un formulaire de contact.
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-function validateBody(body: InquiryBody):
-  | { ok: true; inquiry: InquiryInput }
-  | { ok: false; error: string } {
+function validateBody(
+  body: InquiryBody,
+): { ok: true; inquiry: InquiryInput } | { ok: false; error: string } {
   if (body.rgpdConsent !== true) {
     return {
       ok: false,
@@ -30,15 +30,19 @@ function validateBody(body: InquiryBody):
     };
   }
 
-  if (!isNonEmptyString(body.nomComplet)) {
-    return { ok: false, error: "Le nom complet est requis." };
+  if (!isNonEmptyString(body.firstName)) {
+    return { ok: false, error: "Le prénom est requis." };
+  }
+
+  if (!isNonEmptyString(body.lastName)) {
+    return { ok: false, error: "Le nom est requis." };
   }
 
   if (!isNonEmptyString(body.email) || !isValidEmail(body.email.trim())) {
     return { ok: false, error: "Une adresse e-mail valide est requise." };
   }
 
-  if (!isNonEmptyString(body.telephone)) {
+  if (!isNonEmptyString(body.phone)) {
     return { ok: false, error: "Le numéro de téléphone est requis." };
   }
 
@@ -59,9 +63,11 @@ function validateBody(body: InquiryBody):
   }
 
   const inquiry: InquiryInput = {
-    nomComplet: body.nomComplet.trim(),
+    firstName: body.firstName.trim(),
+    lastName: body.lastName.trim(),
     email: body.email.trim(),
-    telephone: body.telephone.trim(),
+    phone: body.phone.trim(),
+    consent: true,
   };
 
   if (typeof body.message === "string" && body.message.trim()) {
@@ -95,11 +101,14 @@ export async function POST(request: Request) {
   try {
     const created = await createInquiryInAirtable(result.inquiry);
     return NextResponse.json({ id: created.id }, { status: 201 });
-  } catch {
-    // Ne pas journaliser les données personnelles du prospect.
-    return NextResponse.json(
-      { error: "Impossible d’enregistrer la demande pour le moment." },
-      { status: 500 },
-    );
+  } catch (error) {
+    // Messages airtable.ts only — never echo prospect fields.
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Impossible d’enregistrer la demande pour le moment.";
+
+    console.error("[api/inquiries]", message);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
