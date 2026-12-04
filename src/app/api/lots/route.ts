@@ -12,6 +12,7 @@ export async function GET() {
         ? error.message
         : "Impossible de charger les lots.";
 
+    console.error("[api/lots]", message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
