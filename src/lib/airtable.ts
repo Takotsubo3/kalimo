@@ -156,7 +156,9 @@ export async function fetchLotsFromAirtable(): Promise<Lot[]> {
 
     if (!response.ok) {
       const detail = await readAirtableError(response);
-      throw new Error(`Airtable Lots error: ${detail}`);
+      throw new Error(
+        `Airtable Lots error: ${detail} (base=${baseId}, table=${lotsTable})`,
+      );
     }
 
     const data = (await response.json()) as AirtableListResponse<LotFields>;
