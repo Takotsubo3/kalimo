@@ -2,14 +2,15 @@
 
 ## Périmètre
 - Microsite public : catalogue de lots + formulaire de demande (pas d’espace pro).
-- Backend = Airtable REST (`Lots`, `Leads`) ; secrets uniquement côté serveur.
-- Table leads : **Leads** (pas « Demandes ») ; statut initial `À contacter`.
+- Backend = Airtable REST ; secrets uniquement côté serveur.
+- Base `appAZ5FvZHIe9cvJd` ; tables via ids (`Lots` `tblC6w7KmJT2lA6MV`, `Leads` `tblky8Rluvcp7mhQ1`).
+- Lead créé avec `lead_status: nouveau`, `consent: true`, `source: site-web`, lien `interested_lot`.
 - Une branche / PR par étape pour faciliter la relecture.
 
 ## Choix de scope (à compléter)
-- Inclus : _
-- Exclu / reporté : _
-- Hypothèses champs Airtable (`Reference`, `Type`, `Surface_m2`, `Prix`, `Statut`, lien `Lot`) : à valider sur la base réelle.
+- Inclus : catalogue (reference/type/area/price/status) + formulaire prénom/nom/email/phone/message/RGPD.
+- Exclu / reporté : affichage `floor`, back-office leads.
+- Schéma Airtable : aligné sur les noms de champs réels (`area`≠`Surface_m2`, etc.).
 
 ## IA — usage et relecture (à compléter)
 - Outils / modèles utilisés : _

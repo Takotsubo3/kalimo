@@ -19,9 +19,10 @@ export default function InquiryForm({
   selectedLotId = null,
   selectedLotLabel = null,
 }: InquiryFormProps) {
-  const [nomComplet, setNomComplet] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
-  const [telephone, setTelephone] = useState("");
+  const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [rgpdConsent, setRgpdConsent] = useState(false);
   const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
@@ -44,9 +45,10 @@ export default function InquiryForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          nomComplet,
+          firstName,
+          lastName,
           email,
-          telephone,
+          phone,
           message: message.trim() ? message : undefined,
           lotId: selectedLotId ?? undefined,
           rgpdConsent,
@@ -65,9 +67,10 @@ export default function InquiryForm({
         return;
       }
 
-      setNomComplet("");
+      setFirstName("");
+      setLastName("");
       setEmail("");
-      setTelephone("");
+      setPhone("");
       setMessage("");
       setRgpdConsent(false);
       setStatus({ kind: "success" });
@@ -105,24 +108,46 @@ export default function InquiryForm({
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-        <div>
-          <label
-            htmlFor="nomComplet"
-            className="block text-sm font-medium text-zinc-800"
-          >
-            Nom complet
-          </label>
-          <input
-            id="nomComplet"
-            name="nomComplet"
-            type="text"
-            autoComplete="name"
-            required
-            disabled={disabled}
-            value={nomComplet}
-            onChange={(event) => setNomComplet(event.target.value)}
-            className="mt-1 w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900"
-          />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="firstName"
+              className="block text-sm font-medium text-zinc-800"
+            >
+              Prénom
+            </label>
+            <input
+              id="firstName"
+              name="firstName"
+              type="text"
+              autoComplete="given-name"
+              required
+              disabled={disabled}
+              value={firstName}
+              onChange={(event) => setFirstName(event.target.value)}
+              className="mt-1 w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="lastName"
+              className="block text-sm font-medium text-zinc-800"
+            >
+              Nom
+            </label>
+            <input
+              id="lastName"
+              name="lastName"
+              type="text"
+              autoComplete="family-name"
+              required
+              disabled={disabled}
+              value={lastName}
+              onChange={(event) => setLastName(event.target.value)}
+              className="mt-1 w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900"
+            />
+          </div>
         </div>
 
         <div>
@@ -147,20 +172,20 @@ export default function InquiryForm({
 
         <div>
           <label
-            htmlFor="telephone"
+            htmlFor="phone"
             className="block text-sm font-medium text-zinc-800"
           >
             Téléphone
           </label>
           <input
-            id="telephone"
-            name="telephone"
+            id="phone"
+            name="phone"
             type="tel"
             autoComplete="tel"
             required
             disabled={disabled}
-            value={telephone}
-            onChange={(event) => setTelephone(event.target.value)}
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
             className="mt-1 w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900"
           />
         </div>
