@@ -15,11 +15,26 @@ type AirtableListResponse<TFields> = {
 /** Champs bruts possibles de la table Lots (noms Airtable). */
 type LotFields = Record<string, unknown>;
 
+/** Trim + strip wrapping quotes (common Windows/.env copy-paste issues). */
+function readEnv(name: string): string | undefined {
+  const raw = process.env[name];
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function getConfig() {
-  const token = process.env.AIRTABLE_API_TOKEN;
-  const baseId = process.env.AIRTABLE_BASE_ID;
-  const lotsTable = process.env.AIRTABLE_LOTS_TABLE ?? "Lots";
-  const leadsTable = process.env.AIRTABLE_LEADS_TABLE ?? "Leads";
+  const token = readEnv("AIRTABLE_API_TOKEN");
+  const baseId = readEnv("AIRTABLE_BASE_ID");
+  // Prefer table id (stable) over display name ("Lots ").
+  const lotsTable = readEnv("AIRTABLE_LOTS_TABLE") ?? "tblC6w7KmJT2lA6MV";
+  const leadsTable = readEnv("AIRTABLE_LEADS_TABLE") ?? "Leads";
 
   if (!token || !baseId) {
     throw new Error(
