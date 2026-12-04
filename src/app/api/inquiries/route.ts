@@ -95,11 +95,13 @@ export async function POST(request: Request) {
   try {
     const created = await createInquiryInAirtable(result.inquiry);
     return NextResponse.json({ id: created.id }, { status: 201 });
-  } catch {
-    // Ne pas journaliser les données personnelles du prospect.
-    return NextResponse.json(
-      { error: "Impossible d’enregistrer la demande pour le moment." },
-      { status: 500 },
-    );
+  } catch (error) {
+    // Messages airtable.ts only — never echo prospect fields.
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Impossible d’enregistrer la demande pour le moment.";
+
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -12,14 +12,8 @@ type AirtableListResponse<TFields> = {
   offset?: string;
 };
 
-/** Champs bruts de la table Lots (noms Airtable). */
-type LotFields = {
-  Reference?: string;
-  Type?: string;
-  Surface_m2?: number;
-  Prix?: number;
-  Statut?: string;
-};
+/** Champs bruts possibles de la table Lots (noms Airtable). */
+type LotFields = Record<string, unknown>;
 
 function getConfig() {
   const token = process.env.AIRTABLE_API_TOKEN;
@@ -36,38 +30,108 @@ function getConfig() {
   return { token, baseId, lotsTable, leadsTable };
 }
 
-function isLotType(value: string): value is LotType {
-  return value === "T2" || value === "T3" || value === "T4";
+function firstString(
+  fields: LotFields,
+  keys: string[],
+): string | undefined {
+  for (const key of keys) {
+    const value = fields[key];
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+  }
+  return undefined;
 }
 
-function isLotStatus(value: string): value is LotStatus {
-  return (
-    value === "disponible" || value === "optionné" || value === "vendu"
-  );
+function firstNumber(
+  fields: LotFields,
+  keys: string[],
+): number | undefined {
+  for (const key of keys) {
+    const value = fields[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value;
+    }
+    if (typeof value === "string" && value.trim() && !Number.isNaN(Number(value))) {
+      return Number(value);
+    }
+  }
+  return undefined;
+}
+
+function normalizeLotType(value: string): LotType | null {
+  const normalized = value.trim().toUpperCase();
+  if (normalized === "T2" || normalized === "T3" || normalized === "T4") {
+    return normalized;
+  }
+  return null;
+}
+
+function normalizeLotStatus(value: string): LotStatus | null {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .normalize("NFC");
+
+  if (normalized === "disponible") return "disponible";
+  if (normalized === "optionné" || normalized === "optionne") return "optionné";
+  if (normalized === "vendu") return "vendu";
+  return null;
+}
+
+async function readAirtableError(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as {
+      error?: { type?: string; message?: string } | string;
+    };
+    if (typeof payload.error === "string") {
+      return payload.error;
+    }
+    if (payload.error?.message) {
+      return `${payload.error.type ?? "ERROR"}: ${payload.error.message}`;
+    }
+  } catch {
+    // ignore JSON parse errors
+  }
+  return `HTTP ${response.status}`;
 }
 
 function mapLot(record: AirtableRecord<LotFields>): Lot | null {
-  const { Reference, Type, Surface_m2, Prix, Statut } = record.fields;
+  const reference = firstString(record.fields, [
+    "Reference",
+    "Référence",
+    "Name",
+    "Lot",
+    "Numero",
+    "Numéro",
+  ]);
+  const rawType = firstString(record.fields, ["Type", "Typologie"]);
+  const surface = firstNumber(record.fields, [
+    "Surface_m2",
+    "Surface",
+    "Surface m2",
+    "Surface (m²)",
+  ]);
+  const prix = firstNumber(record.fields, ["Prix", "Prix_TTC", "Price"]);
+  const rawStatus = firstString(record.fields, ["Statut", "Status"]);
 
-  if (
-    !Reference ||
-    !Type ||
-    !isLotType(Type) ||
-    typeof Surface_m2 !== "number" ||
-    typeof Prix !== "number" ||
-    !Statut ||
-    !isLotStatus(Statut)
-  ) {
+  if (!reference || !rawType || surface === undefined || prix === undefined || !rawStatus) {
+    return null;
+  }
+
+  const type = normalizeLotType(rawType);
+  const statut = normalizeLotStatus(rawStatus);
+  if (!type || !statut) {
     return null;
   }
 
   return {
     id: record.id,
-    reference: Reference,
-    type: Type,
-    surface: Surface_m2,
-    prix: Prix,
-    statut: Statut,
+    reference,
+    type,
+    surface,
+    prix,
+    statut,
   };
 }
 
@@ -91,7 +155,8 @@ export async function fetchLotsFromAirtable(): Promise<Lot[]> {
     });
 
     if (!response.ok) {
-      throw new Error(`Airtable Lots error: ${response.status}`);
+      const detail = await readAirtableError(response);
+      throw new Error(`Airtable Lots error: ${detail}`);
     }
 
     const data = (await response.json()) as AirtableListResponse<LotFields>;
@@ -145,7 +210,8 @@ export async function createInquiryInAirtable(
   );
 
   if (!response.ok) {
-    throw new Error(`Airtable Leads error: ${response.status}`);
+    const detail = await readAirtableError(response);
+    throw new Error(`Airtable Leads error: ${detail}`);
   }
 
   const created = (await response.json()) as { id: string };
