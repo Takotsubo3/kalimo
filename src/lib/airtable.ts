@@ -62,6 +62,27 @@ export async function fetchLotsFromAirtable(): Promise<Lot[]> {
   return records.map(toLot);
 }
 
+export async function countInquiriesInAirtable(): Promise<number> {
+  const { baseId, headers, demandesTable } = config();
+  let total = 0;
+  let offset: string | undefined;
+
+  do {
+    const url = new URL(`${API_URL}/${baseId}/${encodeURIComponent(demandesTable)}`);
+    url.searchParams.append("fields[]", "consent");
+    if (offset) url.searchParams.set("offset", offset);
+
+    const res = await fetch(url, { headers, cache: "no-store" });
+    if (!res.ok) throw new Error(`Airtable Leads: ${res.status}`);
+
+    const data: AirtableListResponse = await res.json();
+    total += data.records.length;
+    offset = data.offset;
+  } while (offset);
+
+  return total;
+}
+
 export async function createInquiryInAirtable(input: InquiryInput): Promise<void> {
   const { baseId, headers, demandesTable } = config();
 
