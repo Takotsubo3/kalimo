@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import InquiryForm from "@/components/InquiryForm";
 import type { Lot, LotStatus, LotType } from "@/types/real-estate";
 
 type Filter = "Tous" | LotType;
@@ -19,22 +20,16 @@ const priceFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 0,
 });
 
-interface LotsCatalogProps {
-  lots: Lot[];
-  onSelect?: (lot: Lot | null) => void;
-}
-
-export default function LotsCatalog({ lots, onSelect }: LotsCatalogProps) {
+export default function LotsCatalog({ lots }: { lots: Lot[] }) {
   const [filter, setFilter] = useState<Filter>("Tous");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const visibleLots =
     filter === "Tous" ? lots : lots.filter((lot) => lot.type === filter);
+  const selectedLot = lots.find((lot) => lot.id === selectedId) ?? null;
 
   function handleSelect(lot: Lot) {
-    const next = selectedId === lot.id ? null : lot;
-    setSelectedId(next?.id ?? null);
-    onSelect?.(next);
+    setSelectedId(selectedId === lot.id ? null : lot.id);
   }
 
   return (
@@ -93,6 +88,11 @@ export default function LotsCatalog({ lots, onSelect }: LotsCatalogProps) {
           })}
         </ul>
       )}
+
+      <div className="mt-10">
+        <h2 className="mb-3 text-xl font-semibold">Demander des informations</h2>
+        <InquiryForm selectedLot={selectedLot} />
+      </div>
     </section>
   );
 }
